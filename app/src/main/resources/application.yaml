@@ -1,0 +1,23 @@
+spring:
+  # 로컬 프로젝트 루트 .env 로드
+  config:
+    import: optional:file:.env[.properties]
+
+  application:
+    name: app
+
+server:
+  port: ${SERVER_PORT}
+
+app:
+  version: ${APP_VERSION:v1}
+  color: ${APP_COLOR:blue}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
