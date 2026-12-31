@@ -68,23 +68,17 @@ jobs:
 
       - name: 이미지 경로 및 짧은 커밋 SHA 계산
         id: vars
+        # 1. github repository 이름을 소문자로 변환
+        # 2. 커밋 SHA 값을 7자리로 줄임
+        # 3. 이미지 베이스 경로 출력
+        # 4. 커밋 SHA 값 출력
+        # 5. 이미지 URI 출력
         run: |
-          # github repository 이름을 소문자로 변환
           REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
-
-          # 커밋 SHA 값을 7자리로 줄임
           SHORT_SHA=$(git rev-parse --short=7 HEAD)
-
-          # 이미지 베이스 경로
           IMAGE_BASE="${{ env.REGISTRY }}/${REPO_LOWER}"
-
-          # 이미지 경로
           echo "image_base=${IMAGE_BASE}" >> $GITHUB_OUTPUT
-
-          # 커밋 SHA 값
           echo "sha_tag=sha-${SHORT_SHA}" >> $GITHUB_OUTPUT
-
-          # 이미지 URI
           echo "image_uri=${IMAGE_BASE}:sha-${SHORT_SHA}" >> $GITHUB_OUTPUT
 
       - name: Docker Buildx 설정
@@ -106,10 +100,10 @@ jobs:
           push: true
           build-args: |
             APP_VERSION=${{ steps.vars.outputs.sha_tag }}
+          # 식별 태그 (커밋 SHA 값) 설정
+          # 최신 태그 (latest) 설정
           tags: |
-            # 식별 태그 (커밋 SHA 값)
             ${{ steps.vars.outputs.image_uri }}
-            # 최신 태그 (latest)
             ${{ steps.vars.outputs.image_base }}:latest
           # 기존 빌드 캐시 사용
           # 캐시 타입: GitHub Actions
@@ -137,33 +131,35 @@ jobs:
       - name: rollout.yaml 이미지 태그 자동 치환
         env:
           NEW_IMAGE: ${{ needs.build-and-push.outputs.image_uri }}
+
+        # 1. image_rui 로깅
+        # 2. deploy/gitops/rollout.yaml 을 읽는다.
+        # 각 줄에서 image: ghcr.io/ + (공백 아닌 문자들)* 를 찾는다.
+        # 그 부분을 image: <이번 빌드 image_uri> 로 바꾼다.
+        # -i 로 원본 파일에 저장한다.
+        # 3. 변경사항 확인.
         run: |
           echo "새 이미지로 업데이트: ${NEW_IMAGE}"
-
-          # deploy/gitops/rollout.yaml 을 읽는다.
-          # 각 줄에서 image: ghcr.io/ + (공백 아닌 문자들)* 를 찾는다.
-          # 그 부분을 image: <이번 빌드 image_uri> 로 바꾼다.
-          # -i 로 원본 파일에 저장한다.
           sed -i "s|image: ghcr.io/[^[:space:]]*|image: ${NEW_IMAGE}|g" "${MANIFEST_PATH}"
 
-          # 변경 사항 확인
           git diff "${MANIFEST_PATH}"
 
       - name: 변경 사항 자동 커밋 및 Push ([skip ci])
         env:
           SHA_TAG: ${{ needs.build-and-push.outputs.sha_tag }}
+
+        # 1. Git Commit 작성자 정보 입력
+        # 2. 변경사항이 없는 경우 종료
+        # 3. 변경사항이 있는 경우 커밋 및 Push
         run: |
-          # Git Commit 작성자 정보 입력 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # 변경사항이 없는 경우 종료
           if git diff --quiet "${MANIFEST_PATH}"; then
             echo "이미지 태그 변경 사항이 없어 커밋을 건너뜁니다."
             exit 0
           fi
 
-          # 변경사항이 있는 경우 커밋 및 Push
           git add "${MANIFEST_PATH}"
           git commit -m "chore(gitops): update cicd-lab2 image to ${SHA_TAG} [skip ci]"
           git push origin main
