@@ -1,0 +1,96 @@
+# Rollout 리소스 정의
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+
+# 리소스 메타데이터
+metadata:
+  name: cicd-lab2-gitops
+  namespace: cicd-lab2-deploy
+
+spec:
+  # 희망 레플리카 수
+  replicas: 2
+  # 과거 배포 버전(Revision)의 보관 개수
+  # Revision은 Rollback 시 필요함.
+  revisionHistoryLimit: 3
+
+  # Pod 선택 조건
+  selector:
+    matchLabels:
+      app: cicd-lab2-gitops
+
+  # Pod 생성 템플릿
+  template:
+    metadata:
+      # Pod 라벨
+      labels:
+        app: cicd-lab2-gitops
+
+    spec:
+      containers:
+        - name: cicd-lab2
+          image: ghcr.io/owl094/cicd-lab2:latest
+          # 이미지 풀 정책 (Always: 항상 이미지 풀, IfNotPresent: 이미지가 없으면 풀)
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          # 환경 변수 설정 (런타임의 K8S Secret 참조)
+          envFrom:
+            - secretRef:
+                name: app-secret
+          # 환경 변수 설정
+          env:
+            - name: APP_VERSION
+              value: "gitops"
+            - name: APP_COLOR
+              value: blue
+          # 시작 프로브 (앱 초기화 완료 체크 -> JVM 실행, Bean 생성, DB 연결 등)
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 30
+          # 준비 프로브 (앱 준비 완료 체크)
+          # Pod를 종료하지 않음, 컨테이너 재시작 안 함, 정상 상태로 돌아오면 트래픽 허용.
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            periodSeconds: 5
+          # 라이브 프로브 (앱 정상 동작 여부 체크)
+          # 연속 실패시 Pod 재시작.
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            periodSeconds: 10
+  # 배포 전략 (Canary 배포)
+  strategy:
+    canary:
+      steps:
+        # 중간 가중치 설정 (50%)
+        - setWeight: 50
+        # 15초 대기
+        - pause: { duration: 15s }
+        # 최종 가중치 설정 (100%)
+        - setWeight: 100
+---
+# Service 리소스 정의
+apiVersion: v1
+kind: Service
+
+# 서비스 메타데이터
+metadata:
+  name: cicd-lab2-gitops-svc
+  namespace: cicd-lab2-deploy
+
+# 서비스 스펙
+spec:
+  type: ClusterIP
+  selector:
+    app: cicd-lab2-gitops
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

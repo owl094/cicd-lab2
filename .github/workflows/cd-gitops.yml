@@ -1,0 +1,159 @@
+name: Full CI/CD Pipeline (Test -> GHCR -> GitOps)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  MANIFEST_PATH: deploy/gitops/rollout.yaml
+
+jobs:
+  # Job 1: Gradle JUnit 테스트 검증
+  test:
+    name: 1. Gradle JUnit Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: 소스 코드 체크아웃
+        uses: actions/checkout@v7
+
+      - name: JDK 21 설정
+        uses: actions/setup-java@v6
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Gradle 캐시 설정
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: gradlew 권한 보정 및 JUnit 테스트 실행
+        #  windows 에서 실행되는 경우 줄바꿈 문제 해결
+        run: |
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+          ./gradlew test --no-daemon
+
+  # Job 2: Multi-stage Docker 빌드 및 GHCR 푸시
+  build-and-push:
+    name: 2. Build & Push to GHCR
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    # 출력 변수
+    outputs:
+      image_base: ${{ steps.vars.outputs.image_base }}
+      image_uri: ${{ steps.vars.outputs.image_uri }}
+      sha_tag: ${{ steps.vars.outputs.sha_tag }}
+    steps:
+      - name: 소스 코드 체크아웃
+        uses: actions/checkout@v7
+
+      - name: 이미지 경로 및 짧은 커밋 SHA 계산
+        id: vars
+        run: |
+          # github repository 이름을 소문자로 변환
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+
+          # 커밋 SHA 값을 7자리로 줄임
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+
+          # 이미지 베이스 경로
+          IMAGE_BASE="${{ env.REGISTRY }}/${REPO_LOWER}"
+
+          # 이미지 경로
+          echo "image_base=${IMAGE_BASE}" >> $GITHUB_OUTPUT
+
+          # 커밋 SHA 값
+          echo "sha_tag=sha-${SHORT_SHA}" >> $GITHUB_OUTPUT
+
+          # 이미지 URI
+          echo "image_uri=${IMAGE_BASE}:sha-${SHORT_SHA}" >> $GITHUB_OUTPUT
+
+      - name: Docker Buildx 설정
+        uses: docker/setup-buildx-action@v4
+
+      - name: GHCR 로그인
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Multi-stage 빌드 및 GHCR 푸시
+        uses: docker/build-push-action@v7
+        with:
+          context: ./app
+          file: ./app/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            APP_VERSION=${{ steps.vars.outputs.sha_tag }}
+          tags: |
+            # 식별 태그 (커밋 SHA 값)
+            ${{ steps.vars.outputs.image_uri }}
+            # 최신 태그 (latest)
+            ${{ steps.vars.outputs.image_base }}:latest
+          # 기존 빌드 캐시 사용
+          # 캐시 타입: GitHub Actions
+          # 캐시 모드: 최대 크기
+          cache-from: type=gha
+          # 새 빌드 캐시 저장
+          # 캐시 타입: GitHub Actions
+          # 캐시 모드: 최대 크기
+          cache-to: type=gha,mode=max
+
+  # Job 3: deploy/gitops/rollout.yaml 이미지 태그 자동 업데이트 및 커밋
+  update-gitops:
+    name: 3. Update GitOps Manifest Tag
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 최신 main 브랜치 체크아웃
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: rollout.yaml 이미지 태그 자동 치환
+        env:
+          NEW_IMAGE: ${{ needs.build-and-push.outputs.image_uri }}
+        run: |
+          echo "새 이미지로 업데이트: ${NEW_IMAGE}"
+
+          # deploy/gitops/rollout.yaml 을 읽는다.
+          # 각 줄에서 image: ghcr.io/ + (공백 아닌 문자들)* 를 찾는다.
+          # 그 부분을 image: <이번 빌드 image_uri> 로 바꾼다.
+          # -i 로 원본 파일에 저장한다.
+          sed -i "s|image: ghcr.io/[^[:space:]]*|image: ${NEW_IMAGE}|g" "${MANIFEST_PATH}"
+
+          # 변경 사항 확인
+          git diff "${MANIFEST_PATH}"
+
+      - name: 변경 사항 자동 커밋 및 Push ([skip ci])
+        env:
+          SHA_TAG: ${{ needs.build-and-push.outputs.sha_tag }}
+        run: |
+          # Git Commit 작성자 정보 입력 
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # 변경사항이 없는 경우 종료
+          if git diff --quiet "${MANIFEST_PATH}"; then
+            echo "이미지 태그 변경 사항이 없어 커밋을 건너뜁니다."
+            exit 0
+          fi
+
+          # 변경사항이 있는 경우 커밋 및 Push
+          git add "${MANIFEST_PATH}"
+          git commit -m "chore(gitops): update cicd-lab2 image to ${SHA_TAG} [skip ci]"
+          git push origin main
