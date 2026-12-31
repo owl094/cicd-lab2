@@ -29,7 +29,7 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Gradle 캐시 설정
+      - name: Gradle 환경 및 의존성 캐시 설정
         uses: gradle/actions/setup-gradle@v6
 
       - name: gradlew 권한 보정 및 JUnit 테스트 실행
@@ -37,7 +37,17 @@ jobs:
         run: |
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
-          ./gradlew test --no-daemon
+
+      - name: JUnit 테스트 실행
+        run: ./gradlew test --no-daemon
+
+      - name: JUnit HTML 테스트 리포트 업로드
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-report
+          path: app/build/reports/tests/test/
+          retention-days: 7
 
   # Job 2: Multi-stage Docker 빌드 및 GHCR 푸시
   build-and-push:
