@@ -1,0 +1,58 @@
+name: Spring Boot CI
+
+on:
+  push:
+    branches: [main]
+    # 소스 코드 체크아웃 경로 제한
+    paths:
+      - "app/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    branches: [main]
+    # 소스 코드 체크아웃 경로 제한
+    paths:
+      - "app/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Gradle Build & JUnit Test
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - name: 1. 소스 코드 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 2. JDK 21 설정 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: 3. Gradle 환경 및 의존성 캐시 설정
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 4. gradlew 실행 권한 및 줄바꿈 보정
+        # sed 사용 이유: Windows에서 실행되는 경우 CRLF 줄바꿈 문제 해결
+        run: |
+          sed -i 's/\r$//' gradlew 
+          chmod +x gradlew
+
+      - name: 5. JUnit 테스트 실행
+        run: ./gradlew test --no-daemon
+
+      - name: 6. JUnit HTML 테스트 리포트 업로드
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-report
+          path: app/build/reports/tests/test/
+          retention-days: 7
+
+      - name: 7. 실행 가능한 Boot JAR 빌드 확인
+        run: ./gradlew bootJar -x test --no-daemon
