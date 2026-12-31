@@ -29,7 +29,7 @@ spec:
     spec:
       containers:
         - name: cicd-lab2
-          image: ghcr.io/owl094/cicd-lab2:latest
+          image: ghcr.io/owl094/cicd-lab2:sha-0be82d1
           # 이미지 풀 정책 (Always: 항상 이미지 풀, IfNotPresent: 이미지가 없으면 풀)
           imagePullPolicy: Always
           ports:
