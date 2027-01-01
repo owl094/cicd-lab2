@@ -132,7 +132,7 @@ jobs:
         env:
           NEW_IMAGE: ${{ needs.build-and-push.outputs.image_uri }}
 
-        # 1. image_rui 로깅
+        # 1. image_uri 로깅
         # 2. deploy/2b_gitops/rollout.yaml 을 읽는다.
         # 각 줄에서 image: ghcr.io/ + (공백 아닌 문자들)* 를 찾는다.
         # 그 부분을 image: <이번 빌드 image_uri> 로 바꾼다.
