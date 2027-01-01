@@ -80,7 +80,7 @@ kind: Service
 # 서비스 메타데이터
 metadata:
   name: my-app-gitops-svc
-  namespace: de
+  namespace: deploy-lab
 
 # 서비스 스펙
 spec:
