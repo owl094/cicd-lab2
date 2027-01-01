@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+
+metadata:
+  name: my-app-gitops
+  namespace: argocd
+
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/owl094/cicd-lab2.git
+    targetRevision: main
+    path: deploy/gitops
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: deploy-lab
+  syncPolicy:
+    automated:
+      prune: true # Git에서 삭제된 리소스는 클러스터에서도 자동 삭제
+      selfHeal: true # 클러스터가 수동으로 변경되면 Git 상태로 즉시 자동 복구
+    syncOptions:
+      - CreateNamespace=true

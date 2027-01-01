@@ -4,8 +4,8 @@ kind: Rollout
 
 # 리소스 메타데이터
 metadata:
-  name: cicd-lab2-gitops
-  namespace: cicd-lab2-deploy
+  name: my-app-gitops
+  namespace: deploy-lab
 
 spec:
   # 희망 레플리카 수
@@ -17,14 +17,14 @@ spec:
   # Pod 선택 조건
   selector:
     matchLabels:
-      app: cicd-lab2-gitops
+      app: my-app-gitops
 
   # Pod 생성 템플릿
   template:
     metadata:
       # Pod 라벨
       labels:
-        app: cicd-lab2-gitops
+        app: my-app-gitops
 
     spec:
       containers:
@@ -75,6 +75,7 @@ spec:
         - pause: { duration: 15s }
         # 최종 가중치 설정 (100%)
         - setWeight: 100
+
 ---
 # Service 리소스 정의
 apiVersion: v1
@@ -82,14 +83,14 @@ kind: Service
 
 # 서비스 메타데이터
 metadata:
-  name: cicd-lab2-gitops-svc
-  namespace: cicd-lab2-deploy
+  name: my-app-gitops-svc
+  namespace: de
 
 # 서비스 스펙
 spec:
   type: ClusterIP
   selector:
-    app: cicd-lab2-gitops
+    app: my-app-gitops
   ports:
     - name: http
       port: 80
