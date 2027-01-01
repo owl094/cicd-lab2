@@ -10,7 +10,7 @@ spec:
   source:
     repoURL: https://github.com/owl094/cicd-lab2.git
     targetRevision: main
-    path: deploy/gitops
+    path: deploy/2b_gitops
   destination:
     server: https://kubernetes.default.svc
     namespace: deploy-lab

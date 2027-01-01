@@ -40,7 +40,7 @@ application-local.yml
 application-local.properties
 application-secret.yml
 application-secret.properties
-deploy/k8s/secret.yaml
+deploy/2a_k8s/secret.yaml
 
 # Docker & Logs
 *.log

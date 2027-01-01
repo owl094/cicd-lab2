@@ -9,7 +9,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  MANIFEST_PATH: deploy/gitops/rollout.yaml
+  MANIFEST_PATH: deploy/2b_gitops/rollout.yaml
 
 jobs:
   # Job 1: Gradle JUnit 테스트 검증
@@ -114,7 +114,7 @@ jobs:
           # 캐시 모드: 최대 크기
           cache-to: type=gha,mode=max
 
-  # Job 3: deploy/gitops/rollout.yaml 이미지 태그 자동 업데이트 및 커밋
+  # Job 3: deploy/2b_gitops/rollout.yaml 이미지 태그 자동 업데이트 및 커밋
   update-gitops:
     name: 3. Update GitOps Manifest Tag
     needs: build-and-push
@@ -133,7 +133,7 @@ jobs:
           NEW_IMAGE: ${{ needs.build-and-push.outputs.image_uri }}
 
         # 1. image_rui 로깅
-        # 2. deploy/gitops/rollout.yaml 을 읽는다.
+        # 2. deploy/2b_gitops/rollout.yaml 을 읽는다.
         # 각 줄에서 image: ghcr.io/ + (공백 아닌 문자들)* 를 찾는다.
         # 그 부분을 image: <이번 빌드 image_uri> 로 바꾼다.
         # -i 로 원본 파일에 저장한다.
