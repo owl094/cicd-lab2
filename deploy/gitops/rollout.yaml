@@ -34,10 +34,6 @@ spec:
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
-          # 환경 변수 설정 (런타임의 K8S Secret 참조)
-          envFrom:
-            - secretRef:
-                name: app-secret
           # 환경 변수 설정
           env:
             - name: APP_VERSION
