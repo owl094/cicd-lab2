@@ -9,7 +9,7 @@ metadata:
 
 spec:
   # 희망 레플리카 수
-  replicas: 4
+  replicas: 5
   # 과거 배포 버전(Revision)의 보관 개수
   # Revision은 Rollback 시 필요함.
   revisionHistoryLimit: 3
